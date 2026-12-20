@@ -1,0 +1,35 @@
+# Run from the folder that holds backend/, admin/ and user/ side by side:  docker compose -f user/docker-compose.yml up
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rasoi
+      POSTGRES_PASSWORD: rasoi_password
+      POSTGRES_DB: rasoi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rasoi"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    env_file: ../backend/.env
+    environment:
+      DATABASE_URL: postgresql://rasoi:rasoi_password@db:5432/rasoi
+    depends_on:
+      db:
+        condition: service_healthy
+    # migrations run first, as a release step, then the server starts
+    command: sh -c "python -m database.migrate && uvicorn main:app --host 0.0.0.0 --port 8000 --proxy-headers"
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads:/srv/backend/admin/uploads   # dish photos uploaded from the admin panel (development only)
+
+volumes:
+  pgdata:
+  uploads:

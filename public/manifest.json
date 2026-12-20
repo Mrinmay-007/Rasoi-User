@@ -1,0 +1,8 @@
+{
+  "name": "Rasoi Express",
+  "short_name": "Rasoi",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#4b1208",
+  "background_color": "#fff8ed"
+}
