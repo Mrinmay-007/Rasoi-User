@@ -7,6 +7,7 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
   const [form, setForm] = useState({ nm: '', ph: '', mode: '', addr: '', deliveryContact: '', payment: '' });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [upiPayment, setUpiPayment] = useState(null);
   const attempt = useRef({ sig: '', key: '' }); // idempotency key of the current checkout
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }));
 
@@ -37,9 +38,6 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
     if (total < minOrder) return setProblem(`The minimum order is ₹${minOrder}.`);
 
     setBusy(true);
-    // open the tab right away (inside the tap) so mobile browsers don't block it after the await
-    const wa = window.open('', '_blank');
-
     const payload = {
       name, phone, mode: mode.key, address: addr,
       delivery_contact: normalisePhone(form.deliveryContact), payment_method: payment,
@@ -51,7 +49,6 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
 
     const saved = await createOrder(payload, attempt.current.key);
     if (saved.error) {
-      if (wa) wa.close();
       setBusy(false);
       const { message, unavailable } = saved.error;
       if (unavailable) {
@@ -67,7 +64,7 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
     saveLastOrder(saved.code, phone);
     attempt.current = { sig: '', key: '' };
 
-    // notify the kitchen on WhatsApp (the saved order, with its code)
+    // notify the kitchen by opening the customer's SMS app
     const text = [
       `${(brand.name || 'New').toUpperCase()} ORDER #${saved.code}`,
       ...saved.items.map(i => `${i.name} x ${i.qty} = ₹${i.price_at_order * i.qty}`),
@@ -79,10 +76,22 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
       `Delivery person contact ${normalisePhone(form.deliveryContact) || 'Not assigned'}`,
       `Payment ${payment}`,
     ].join('\n');
-    if (contact.whatsappNumber) {
-      const url = `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(text)}`;
-      if (wa) wa.location.href = url; else window.open(url, '_blank');
-    } else if (wa) wa.close();
+    const smsNumber = String(contact.primary || '').replace(/\D/g, '');
+    if (smsNumber) {
+      const separator = /iPad|iPhone|iPod/i.test(navigator.userAgent) ? '&' : '?';
+      window.location.href = `sms:${smsNumber}${separator}body=${encodeURIComponent(text)}`;
+    }
+
+    if (/upi/i.test(payment) && contact.upiId) {
+      const params = new URLSearchParams({
+        pa: contact.upiId,
+        pn: brand.name || 'Rasoi Express',
+        am: String(saved.total),
+        cu: 'INR',
+        tn: `Order ${saved.code}`,
+      });
+      setUpiPayment({ url: `upi://pay?${params}`, code: saved.code, total: saved.total });
+    }
 
     setBusy(false);
     onPlaced && onPlaced(); // empty the cart and show the order's live status
@@ -116,6 +125,13 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
         ) : 'Cart is empty. Go to Menu and add a dish.'}
       </div>
       <h3>Delivery / Pickup details</h3>
+      {upiPayment && (
+        <div className="panel upi-pay">
+          <b>Pay for order {upiPayment.code}</b>
+          <p className="muted">Amount: ₹{upiPayment.total}</p>
+          <a className="primary" href={upiPayment.url}>Pay with UPI</a>
+        </div>
+      )}
       {closed && <p className="err">{store.closed_message || 'We are not taking orders right now.'}</p>}
       <form id="form" onSubmit={submit} noValidate>
         <label>Name
@@ -148,7 +164,7 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
         </label>
         {problem && <p className="err" role="alert">{problem}</p>}
         <button className="primary" disabled={busy || !ready}><LuSend aria-hidden="true" /> {busy ? 'Placing order…' : 'Place order'}</button>
-        <p className="muted">Your order is saved and sent to the kitchen on WhatsApp. Payment is arranged directly with the kitchen.</p>
+        <p className="muted">Your order is saved and sent to the kitchen by SMS. Online payments can be completed with the Pay with UPI button.</p>
       </form>
     </section>
   );
