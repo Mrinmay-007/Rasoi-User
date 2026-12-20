@@ -36,7 +36,7 @@ npm install
 npm run dev
 ```
 `VITE_API_URL` is the backend's address (the app adds `/api/v1` itself), and the backend's `CORS_ORIGINS` must include this site's address.
-If `VITE_API_URL` is empty or the API is down, the site falls back to `public/data/rasoi-data.json`, so it never shows a blank page (orders then go to WhatsApp only, without live tracking).
+If `VITE_API_URL` is empty or the API is down, the site falls back to `public/data/rasoi-data.json`, so it never shows a blank page.
 
 ## Run with Docker (PostgreSQL + API + admin panel)
 ```bash
@@ -51,9 +51,9 @@ To serve the admin panel from FastAPI without Docker: `cd admin && npm run build
 
 ## What the admin panel does
 - **Dashboard** – today's orders and revenue, open orders, last-7-days chart, best sellers.
-- **Orders** – live list (auto-refreshes every 20 s), search by code/name/phone, filter by status, update status / payment / delivery person / ETA, delete. Customers see status, rider and ETA on the *Orders* tab of the website.
+- **Orders** – live list (auto-refreshes every 20 s), search by code/name/phone, filter by status, update status (one-tap *Out for delivery* on home-delivery orders) / payment / delivery person / ETA, delete. Customers see status, rider and ETA on the *Orders* tab of the website.
 - **Menu** – add, edit, delete dishes; upload photos (JPG/PNG/WebP up to 3 MB); switch availability on/off (sold-out dishes disappear from the website and cannot be ordered); choose which dishes appear under "Our favourites"; sort order.
-- **Website** – edit brand, tagline, contact numbers, WhatsApp number that receives orders, home banner text, benefit chips, highlight strip, order options and payment methods. "Reset to default" restores the original text.
+- **Website** – edit brand, tagline, contact numbers, the mobile number that receives order SMS, the UPI ID for the customer's Pay button, home banner text, benefit chips, highlight strip, order options and payment methods. "Reset to default" restores the original text.
 
 ## Customer API used by this site
 | Method | Path | Purpose |
@@ -77,4 +77,4 @@ cd backend && pip install -r requirements-dev.txt && TEST_DATABASE_URL=postgresq
 - Set `ENVIRONMENT=production`, a strong `JWT_SECRET`, all three `CLOUDINARY_*` values and `CORS_ORIGINS` to your real domains (no `*`); serve everything over HTTPS.
 - Set `BEHIND_PROXY=true` on hosts with a proxy in front, so rate limits count each customer separately.
 - Rate limits are in-memory per process; set `REDIS_URL` if you run several servers.
-- Next features: phone-OTP customer login, Razorpay payments (verify webhooks on the server), multiple admin accounts, push/WhatsApp notifications.
+- Next features: phone-OTP customer login, Razorpay payments (verify webhooks on the server), multiple admin accounts, automatic server-side SMS (MSG91 / Twilio) and push notifications.

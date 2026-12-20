@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LuBike, LuPhone } from 'react-icons/lu';
-import { getLastOrder, normalisePhone, saveLastOrder, trackOrder } from '../api.js';
+import { LuBike, LuMessageSquare, LuPhone, LuWallet } from 'react-icons/lu';
+import { getLastOrder, isOnlinePayment, normalisePhone, saveLastOrder, trackOrder, upiLink } from '../api.js';
 
 const FINAL = ['Delivered', 'Cancelled'];
 const POLL_MS = 15000; // the tracking endpoint allows 20 requests a minute per customer
@@ -9,12 +9,17 @@ const when = iso => {
   try { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; }
 };
 
-function OrderCard({ order }) {
+function OrderCard({ order, brand, contact, sms }) {
   const cancelled = order.status === 'Cancelled';
   const isDelivery = order.is_delivery; // decided when the order was placed, so renaming options later changes nothing
   const steps = order.steps; // the server lists the steps for this kind of order
   const at = steps.indexOf(order.status);
   const hasRider = order.rider_name || order.rider_phone;
+  // Pay button: only for online-payment orders that are not paid or cancelled yet; it opens the customer's UPI app
+  // with the admin's UPI ID, the exact amount and the order code already filled in.
+  const unpaid = order.payment_status !== 'paid' && order.payment_status !== 'refunded' && !cancelled;
+  const pay = unpaid && isOnlinePayment(order.payment_method)
+    ? upiLink({ upiId: contact?.upiId, payee: brand?.name, amount: order.total, code: order.code }) : '';
 
   return (
     <div className="panel">
@@ -28,6 +33,17 @@ function OrderCard({ order }) {
           {steps.map((s, i) => <li key={s} className={i < at ? 'done' : i === at ? 'now' : ''}>{s}</li>)}
         </ol>
       )}
+      {sms && !cancelled && (
+        <a className="primary" href={sms}><LuMessageSquare aria-hidden="true" /> Send order to kitchen by SMS</a>
+      )}
+      {pay && (
+        <div className="upi-pay">
+          <b>Pay ₹{order.total} by UPI</b>
+          <p className="muted">Opens your UPI app (GPay, PhonePe, Paytm…) with the amount filled in. Paying to {contact.upiId}.</p>
+          <a className="primary" href={pay}><LuWallet aria-hidden="true" /> Pay ₹{order.total} with UPI</a>
+        </div>
+      )}
+      {order.payment_status === 'paid' && isOnlinePayment(order.payment_method) && <p className="muted">Payment received. Thank you!</p>}
       {cancelled && <p className="muted">This order was cancelled. Please contact the kitchen if you have questions.</p>}
 
       {order.eta && !cancelled && order.status !== 'Delivered' && (
@@ -58,12 +74,12 @@ function OrderCard({ order }) {
         </div>
       ))}
       <div className="row"><b>Total</b><strong>₹{order.total}</strong></div>
-      <p className="muted">{order.mode} · {order.payment_method}</p>
+      <p className="muted">{order.mode} · {order.payment_method} · Payment {order.payment_status}</p>
     </div>
   );
 }
 
-export default function Orders({ hidden }) {
+export default function Orders({ hidden, brand, contact, placed }) {
   const [order, setOrder] = useState(null);
   const [note, setNote] = useState('');
   const [tick, setTick] = useState(0); // bumped after a manual lookup so polling restarts for that order
@@ -122,7 +138,7 @@ export default function Orders({ hidden }) {
     <section id="orders" className={hidden ? 'hidden' : ''}>
       <h2>Order updates</h2>
 
-      {order && <OrderCard order={order} />}
+      {order && <OrderCard order={order} brand={brand} contact={contact} sms={placed && placed.code === order.code ? placed.sms : ''} />}
       {!order && !note && (
         <div className="panel">
           <p className="muted">No orders yet. Place an order and its live status will appear here.</p>

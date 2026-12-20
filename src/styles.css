@@ -8,7 +8,7 @@
 .err{color:#8d2414;font-size:13px;margin:0 0 8px}.panel+.panel,.panel+form.panel{margin-top:14px}
 .skeleton{background:linear-gradient(90deg,#f3e8d4 25%,#fbf3e4 50%,#f3e8d4 75%);background-size:200% 100%;animation:shimmer 1.2s infinite}@keyframes shimmer{to{background-position:-200% 0}}
 .closed-bar{background:#b3261e;color:#fff;text-align:center;padding:9px 14px;font-weight:700}
-.upi-pay{margin-bottom:12px;border-color:#e3c26f}.upi-pay b{display:block}.upi-pay p{margin:4px 0 8px}.upi-pay .primary{margin:0}
+.upi-pay{margin:12px 0;border:1px solid #e3c26f;border-radius:12px;padding:12px;background:#fff9e8}.upi-pay b{display:block}.upi-pay p{margin:4px 0 8px}.upi-pay .primary{margin:0}
 nav button b,.qty button,.add,.benefits span,a.primary,.primary,.row a,.title button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 nav button b{font-weight:400}.noimg{color:#a8802f}.row a{color:#9b2a16;font-weight:700;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}

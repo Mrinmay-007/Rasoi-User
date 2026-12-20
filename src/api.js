@@ -86,3 +86,40 @@ export async function trackOrder(code, phone) {
     return { error: 'Could not reach the server.' };
   }
 }
+
+// ---- order SMS and UPI payment links (both open an app on the customer's phone) ----
+
+// The kitchen is told about a new order by an SMS that the customer's own phone sends (no WhatsApp, no SMS gateway).
+// Goes to the "order SMS number" from Admin > Website > Contact, or the primary phone when that is empty.
+export function smsLink(contact, text) {
+  const number = String((contact && (contact.orderSmsNumber || contact.primary)) || '').replace(/[^\d+]/g, '');
+  if (!number) return '';
+  const separator = /iPad|iPhone|iPod/i.test(navigator.userAgent) ? '&' : '?'; // iOS wants "&body=", Android "?body="
+  return `sms:${number}${separator}body=${encodeURIComponent(text)}`;
+}
+
+export function orderSmsText({ brand, order, name, phone, address, isDelivery, deliveryContact }) {
+  return [
+    `${(brand?.name || 'New').toUpperCase()} ORDER #${order.code}`,
+    ...order.items.map(i => `${i.name} x ${i.qty} = \u20B9${i.price_at_order * i.qty}`),
+    `Total \u20B9${order.total}`,
+    `Name ${name}`,
+    `Phone ${phone}`,
+    order.mode,
+    ...(isDelivery ? [`Address ${address}`] : address ? [`Note ${address}`] : []),
+    `Delivery person contact ${deliveryContact || 'Not assigned'}`,
+    `Payment ${order.payment_method}`,
+  ].join('\n');
+}
+
+// Online payment methods are named by the owner, so match the common wordings.
+export const isOnlinePayment = method => /upi|online|gpay|google\s?pay|phone\s?pe|paytm|bhim/i.test(method || '');
+
+// upi://pay opens the customer's UPI app (GPay, PhonePe, Paytm...) with the amount and payee already filled in.
+export function upiLink({ upiId, payee, amount, code }) {
+  if (!upiId) return '';
+  const q = [
+    ['pa', upiId.trim()], ['pn', payee || 'Rasoi Express'], ['am', Number(amount).toFixed(2)], ['cu', 'INR'], ['tn', `Order ${code}`],
+  ].map(([k, v]) => `${k}=${k === 'pa' ? v : encodeURIComponent(v)}`).join('&');
+  return `upi://pay?${q}`;
+}

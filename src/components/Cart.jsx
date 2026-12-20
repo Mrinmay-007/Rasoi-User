@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react';
 import { LuMinus, LuPlus, LuSend } from 'react-icons/lu';
-import { createOrder, newIdempotencyKey, normalisePhone, saveLastOrder } from '../api.js';
+import { createOrder, newIdempotencyKey, normalisePhone, orderSmsText, saveLastOrder, smsLink } from '../api.js';
 
 export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlaced }) {
   const { dishes, orderModes, paymentMethods, contact, brand, store } = data;
   const [form, setForm] = useState({ nm: '', ph: '', mode: '', addr: '', deliveryContact: '', payment: '' });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const [upiPayment, setUpiPayment] = useState(null);
   const attempt = useRef({ sig: '', key: '' }); // idempotency key of the current checkout
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }));
 
@@ -64,37 +63,16 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
     saveLastOrder(saved.code, phone);
     attempt.current = { sig: '', key: '' };
 
-    // notify the kitchen by opening the customer's SMS app
-    const text = [
-      `${(brand.name || 'New').toUpperCase()} ORDER #${saved.code}`,
-      ...saved.items.map(i => `${i.name} x ${i.qty} = ₹${i.price_at_order * i.qty}`),
-      `Total ₹${saved.total}`,
-      `Name ${name}`,
-      `Phone ${phone}`,
-      saved.mode,
-      ...(isDelivery ? [`Address ${addr}`] : addr ? [`Note ${addr}`] : []),
-      `Delivery person contact ${normalisePhone(form.deliveryContact) || 'Not assigned'}`,
-      `Payment ${payment}`,
-    ].join('\n');
-    const smsNumber = String(contact.primary || '').replace(/\D/g, '');
-    if (smsNumber) {
-      const separator = /iPad|iPhone|iPod/i.test(navigator.userAgent) ? '&' : '?';
-      window.location.href = `sms:${smsNumber}${separator}body=${encodeURIComponent(text)}`;
-    }
-
-    if (/upi/i.test(payment) && contact.upiId) {
-      const params = new URLSearchParams({
-        pa: contact.upiId,
-        pn: brand.name || 'Rasoi Express',
-        am: String(saved.total),
-        cu: 'INR',
-        tn: `Order ${saved.code}`,
-      });
-      setUpiPayment({ url: `upi://pay?${params}`, code: saved.code, total: saved.total });
-    }
+    // Tell the kitchen by SMS: this opens the customer's own messaging app with the order filled in, addressed to the
+    // admin's mobile number. The Orders screen keeps a "Send SMS" button in case the customer comes back without sending.
+    const smsText = orderSmsText({
+      brand, order: saved, name, phone, address: addr, isDelivery, deliveryContact: normalisePhone(form.deliveryContact),
+    });
+    const sms = smsLink(contact, smsText);
+    if (sms) window.location.href = sms;
 
     setBusy(false);
-    onPlaced && onPlaced(); // empty the cart and show the order's live status
+    onPlaced && onPlaced({ code: saved.code, sms }); // empty the cart and show the order's live status (with its Pay / SMS buttons)
   };
 
   return (
@@ -125,13 +103,6 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
         ) : 'Cart is empty. Go to Menu and add a dish.'}
       </div>
       <h3>Delivery / Pickup details</h3>
-      {upiPayment && (
-        <div className="panel upi-pay">
-          <b>Pay for order {upiPayment.code}</b>
-          <p className="muted">Amount: ₹{upiPayment.total}</p>
-          <a className="primary" href={upiPayment.url}>Pay with UPI</a>
-        </div>
-      )}
       {closed && <p className="err">{store.closed_message || 'We are not taking orders right now.'}</p>}
       <form id="form" onSubmit={submit} noValidate>
         <label>Name
@@ -164,7 +135,7 @@ export default function Cart({ data, hidden, bag, onChange, onMenuStale, onPlace
         </label>
         {problem && <p className="err" role="alert">{problem}</p>}
         <button className="primary" disabled={busy || !ready}><LuSend aria-hidden="true" /> {busy ? 'Placing order…' : 'Place order'}</button>
-        <p className="muted">Your order is saved and sent to the kitchen by SMS. Online payments can be completed with the Pay with UPI button.</p>
+        <p className="muted">Your order is saved. Send the SMS that opens on your phone so the kitchen is notified. For online payment, use the Pay button on the next screen.</p>
       </form>
     </section>
   );

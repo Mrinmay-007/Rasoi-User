@@ -23,6 +23,7 @@ export default function App() {
   const { data, error, reload } = useRasoiData();
   const [bag, setBag] = useLocalStorage('rasoi-bag', {});
   const [page, setPage] = useState('home');
+  const [placed, setPlaced] = useState(null); // { code, sms } of the order just placed, for the SMS / Pay buttons
 
   useEffect(() => { if (data?.brand?.name) document.title = data.brand.name; }, [data]);
 
@@ -77,9 +78,9 @@ export default function App() {
           bag={bag}
           onChange={change}
           onMenuStale={reload}
-          onPlaced={() => { setBag({}); go('orders'); }}
+          onPlaced={info => { setBag({}); setPlaced(info || null); go('orders'); }}
         />
-        <Orders hidden={page !== 'orders'} />
+        <Orders hidden={page !== 'orders'} brand={data.brand} contact={data.contact} placed={placed} />
         <Profile brand={data.brand} contact={data.contact} hidden={page !== 'profile'} />
       </main>
       <BottomNav items={NAV} page={page} onGo={go} cartCount={cartCount} />
